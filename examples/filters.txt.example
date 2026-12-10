@@ -3,7 +3,7 @@
 # rclone bisync will detect the MD5 change and you must re-run:
 # ./sync.sh --init
 
-# OS / editor / bytecode temporary files
+# OS / editor / bytecode / log files
 - .DS_Store
 - Thumbs.db
 - desktop.ini
@@ -13,6 +13,8 @@
 - *.swo
 - *.pyc
 - *.pyo
+- *.log
+- *.log.*
 
 # VCS, dependencies, build, and cache directories (directory pruning via /**)
 - .git/**
