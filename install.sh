@@ -18,15 +18,15 @@ PACK_ONLY=0
 
 usage() {
   cat <<'EOF'
-Uso: install.sh [opzioni]
+Usage: install.sh [options]
 
-Installa l'estensione GNOME Shell z-gdrive-sync, il servizio systemd utente
-gdrive-sync-watcher.service e inizializza i file di configurazione mancanti.
+Installs the z-gdrive-sync GNOME Shell extension, the gdrive-sync-watcher.service
+systemd user unit, and initializes missing configuration files.
 
-Opzioni:
-  --with-cron   Aggiunge anche il job cron ogni 30 minuti per sync.sh
-  --pack-only   Genera solo il pacchetto dist/z-gdrive-sync@gnome-shell.local.shell-extension.zip
-  -h, --help    Mostra questo aiuto
+Options:
+  --with-cron   Also add a 30-minute cron job for sync.sh
+  --pack-only   Only build dist/z-gdrive-sync@gnome-shell.local.shell-extension.zip
+  -h, --help    Show this help message
 EOF
 }
 
@@ -45,7 +45,7 @@ while [[ $# -gt 0 ]]; do
       exit 0
       ;;
     *)
-      echo "Opzione non riconosciuta: $1" >&2
+      echo "Unknown option: $1" >&2
       usage >&2
       exit 1
       ;;
@@ -60,7 +60,7 @@ pack_extension() {
 
   if command -v gnome-extensions >/dev/null 2>&1; then
     if gnome-extensions pack "$EXT_SRC" --force --out-dir="$dist_dir" >/dev/null 2>&1; then
-      echo "Pacchetto estensione creato: ${zip_path}"
+      echo "Extension package created: ${zip_path}"
       return 0
     fi
   fi
@@ -76,7 +76,7 @@ with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         if p.is_file():
             zf.write(p, p.relative_to(src).as_posix())
 PY
-  echo "Pacchetto estensione creato: ${zip_path}"
+  echo "Extension package created: ${zip_path}"
 }
 
 if [[ "$PACK_ONLY" -eq 1 ]]; then
@@ -87,18 +87,18 @@ fi
 mkdir -p "$WORK_DIR"
 if [[ ! -f "${WORK_DIR}/folders.conf" && -f "${PROJECT_DIR}/examples/folders.conf.example" ]]; then
   cp "${PROJECT_DIR}/examples/folders.conf.example" "${WORK_DIR}/folders.conf"
-  echo "Creato file di configurazione iniziale: ${WORK_DIR}/folders.conf"
+  echo "Created initial configuration file: ${WORK_DIR}/folders.conf"
 fi
 if [[ ! -f "${WORK_DIR}/filters.txt" && -f "${PROJECT_DIR}/examples/filters.txt.example" ]]; then
   cp "${PROJECT_DIR}/examples/filters.txt.example" "${WORK_DIR}/filters.txt"
-  echo "Creato file esclusioni iniziale: ${WORK_DIR}/filters.txt"
+  echo "Created initial exclusion filters file: ${WORK_DIR}/filters.txt"
 fi
 
 mkdir -p "$EXT_DST_DIR"
 rm -rf "$EXT_DST"
 mkdir -p "$EXT_DST"
 cp -r "${EXT_SRC}/." "$EXT_DST/"
-echo "Estensione GNOME copiata in: ${EXT_DST}"
+echo "GNOME extension installed to: ${EXT_DST}"
 
 mkdir -p "$SERVICE_DST_DIR"
 rm -f "$SERVICE_DST"
@@ -115,19 +115,19 @@ rendered = (
 )
 Path(dst).write_text(rendered, encoding="utf-8")
 PY
-echo "Servizio systemd utente renderizzato in: ${SERVICE_DST}"
+echo "Rendered systemd user unit: ${SERVICE_DST}"
 
 if command -v systemctl >/dev/null 2>&1; then
   systemctl --user daemon-reload
   systemctl --user enable --now "$SERVICE_NAME"
-  echo "Servizio '${SERVICE_NAME}' abilitato e avviato."
+  echo "Service '${SERVICE_NAME}' enabled and started."
 fi
 
 if command -v gnome-extensions >/dev/null 2>&1; then
   if gnome-extensions enable "$EXT_UUID" 2>/dev/null; then
-    echo "Estensione '${EXT_UUID}' abilitata."
+    echo "Extension '${EXT_UUID}' enabled."
   else
-    echo "Nota: per rilevare la nuova estensione la prima volta su Wayland, fai logout/login e poi esegui:"
+    echo "Note: on Wayland first install, log out and back in, then run:"
     echo "  gnome-extensions enable ${EXT_UUID}"
   fi
 fi
@@ -135,18 +135,18 @@ fi
 if [[ "$WITH_CRON" -eq 1 ]]; then
   current_cron="$(crontab -l 2>/dev/null || true)"
   if grep -Fq "${PROJECT_DIR}/sync.sh" <<<"$current_cron"; then
-    echo "Voce cron gia presente nel crontab."
+    echo "Cron entry already present in crontab."
   else
     {
       [[ -n "$current_cron" ]] && printf '%s\n' "$current_cron"
       printf '%s\n' "$CRON_LINE"
     } | crontab -
-    echo "Voce cron aggiunta (ogni 30 minuti): ${CRON_LINE}"
+    echo "Added 30-minute cron entry: ${CRON_LINE}"
   fi
 else
   echo ""
-  echo "Per attivare il cron ogni 30 minuti, esegui:"
+  echo "To enable the 30-minute cron job, run:"
   echo "  ${PROJECT_DIR}/install.sh --with-cron"
-  echo "oppure aggiungi manualmente in 'crontab -e':"
+  echo "or add manually via 'crontab -e':"
   echo "  ${CRON_LINE}"
 fi

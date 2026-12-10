@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Helper per eseguire rclone bisync e mantenere status.json aggiornato atomicamente."""
+"""Helper to run rclone bisync and keep status.json atomically updated."""
 
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ def parse_folders_conf(
     folders_path: Path, target_filter: str | None = None
 ) -> list[dict[str, str]]:
     if not folders_path.exists():
-        raise FileNotFoundError(f"ERRORE: file di configurazione non trovato: {folders_path}")
+        raise FileNotFoundError(f"ERROR: configuration file not found: {folders_path}")
 
     raw_entries: list[tuple[str, str]] = []
     for lineno, raw_line in enumerate(
@@ -78,28 +78,28 @@ def parse_folders_conf(
             parts = line.split("->", 1)
         else:
             raise ValueError(
-                f"ERRORE in {folders_path}:{lineno}: formato non valido '{line}'. "
-                "Usa: /percorso/locale -> remote:percorso/remoto"
+                f"ERROR in {folders_path}:{lineno}: invalid format '{line}'. "
+                "Use: /local/path -> remote:remote/path"
             )
 
         local_raw = parts[0].strip()
         remote_raw = parts[1].strip()
         if not local_raw or not remote_raw or ":" not in remote_raw:
             raise ValueError(
-                f"ERRORE in {folders_path}:{lineno}: sorgente o destinazione non valida '{line}'. "
-                "Usa: /percorso/locale -> remote:percorso/remoto"
+                f"ERROR in {folders_path}:{lineno}: invalid source or destination '{line}'. "
+                "Use: /local/path -> remote:remote/path"
             )
 
         local_path = os.path.expanduser(local_raw).rstrip("/") or "/"
         if not os.path.isabs(local_path):
             raise ValueError(
-                f"ERRORE in {folders_path}:{lineno}: il percorso locale deve essere assoluto (o iniziare con ~/): '{local_raw}'"
+                f"ERROR in {folders_path}:{lineno}: local path must be absolute (or start with ~/): '{local_raw}'"
             )
 
         remote_path = remote_raw.rstrip("/")
         raw_entries.append((local_path, remote_path))
 
-    # Chiave leggibile: basename se univoco, altrimenti percorso locale completo
+    # Human-readable key: basename if unique, otherwise full local path
     base_counts: dict[str, int] = {}
     for local_path, _ in raw_entries:
         base = os.path.basename(local_path) or local_path
@@ -127,7 +127,7 @@ def parse_folders_conf(
 
 def cmd_parse_config(args: list[str]) -> int:
     if len(args) < 1:
-        print("Uso: parse-config <folders_file> [target_filter]", file=sys.stderr)
+        print("Usage: parse-config <folders_file> [target_filter]", file=sys.stderr)
         return 2
 
     folders_path = Path(args[0])
@@ -145,7 +145,7 @@ def cmd_parse_config(args: list[str]) -> int:
 
 def cmd_start_run(args: list[str]) -> int:
     if len(args) < 3:
-        print("Uso: start-run <status_file> <pid> <folders_json>", file=sys.stderr)
+        print("Usage: start-run <status_file> <pid> <folders_json>", file=sys.stderr)
         return 2
 
     status_path = Path(args[0])
@@ -180,7 +180,7 @@ def cmd_start_run(args: list[str]) -> int:
             "last_error": prev.get("last_error"),
         }
 
-    # Mantieni eventuali altre cartelle non incluse in un run mirato (--init singola cartella)
+    # Preserve other folders when executing a targeted partial run (--init <folder>)
     for key, prev in existing_folders.items():
         if key not in new_folders and item_filter_preserves(args):
             new_folders[key] = prev
@@ -204,7 +204,7 @@ def item_filter_preserves(args: list[str]) -> bool:
 def cmd_folder_error(args: list[str]) -> int:
     if len(args) < 5:
         print(
-            "Uso: folder-error <status_file> <key> <local_path> <remote_path> <message>",
+            "Usage: folder-error <status_file> <key> <local_path> <remote_path> <message>",
             file=sys.stderr,
         )
         return 2
@@ -235,7 +235,7 @@ def cmd_folder_error(args: list[str]) -> int:
 def cmd_run_folder(args: list[str]) -> int:
     if "--" not in args:
         print(
-            "Uso: run-folder <status_file> <log_file> <key> <local_path> <remote_path> -- <cmd...>",
+            "Usage: run-folder <status_file> <log_file> <key> <local_path> <remote_path> -- <cmd...>",
             file=sys.stderr,
         )
         return 2
@@ -244,7 +244,7 @@ def cmd_run_folder(args: list[str]) -> int:
     meta = args[:sep]
     cmd = args[sep + 1 :]
     if len(meta) < 5 or not cmd:
-        print("Argomenti insufficienti per run-folder.", file=sys.stderr)
+        print("Insufficient arguments for run-folder.", file=sys.stderr)
         return 2
 
     status_path = Path(meta[0])
@@ -367,8 +367,8 @@ def cmd_run_folder(args: list[str]) -> int:
 
                     summary = (
                         f"[{now_iso()}] STATS {key}: "
-                        f"trasferiti={transfers}/{total_transfers} rimanenti={remaining} "
-                        f"controllati={checks}/{total_checks} speed={live_speed}B/s dir={current_dir or '-'} errori={errors}"
+                        f"transferred={transfers}/{total_transfers} remaining={remaining} "
+                        f"checked={checks}/{total_checks} speed={live_speed}B/s dir={current_dir or '-'} errors={errors}"
                     )
                     log_fp.write(summary + "\n")
                     log_fp.flush()
@@ -413,7 +413,7 @@ def cmd_run_folder(args: list[str]) -> int:
     else:
         folder_entry["state"] = "error"
         folder_entry["errors"] = max(1, int(folder_entry.get("errors", 0)))
-        folder_entry["last_error"] = captured_error or f"rclone terminato con codice {rc}"
+        folder_entry["last_error"] = captured_error or f"rclone exited with code {rc}"
         data["last_error"] = f"{key}: {folder_entry['last_error']}"
 
     data["folders"][key] = folder_entry
@@ -424,7 +424,7 @@ def cmd_run_folder(args: list[str]) -> int:
 def cmd_skip_folder(args: list[str]) -> int:
     if len(args) < 5:
         print(
-            "Uso: skip-folder <status_file> <log_file> <key> <local_path> <remote_path> [reason]",
+            "Usage: skip-folder <status_file> <log_file> <key> <local_path> <remote_path> [reason]",
             file=sys.stderr,
         )
         return 2
@@ -459,7 +459,7 @@ def cmd_skip_folder(args: list[str]) -> int:
     save_status(status_path, data)
 
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    line = f"[{now_iso()}] SKIP {key}: nessuna modifica locale o su Drive ({reason})"
+    line = f"[{now_iso()}] SKIP {key}: no local or Drive changes ({reason})"
     with log_path.open("a", encoding="utf-8") as log_fp:
         log_fp.write(line + "\n")
     if sys.stdout.isatty():
@@ -469,7 +469,7 @@ def cmd_skip_folder(args: list[str]) -> int:
 
 def cmd_finish_run(args: list[str]) -> int:
     if len(args) < 2:
-        print("Uso: finish-run <status_file> <failed_flag> [global_error]", file=sys.stderr)
+        print("Usage: finish-run <status_file> <failed_flag> [global_error]", file=sys.stderr)
         return 2
 
     status_path = Path(args[0])
@@ -505,7 +505,7 @@ def cmd_finish_run(args: list[str]) -> int:
 def main() -> int:
     if len(sys.argv) < 2:
         print(
-            "Subcommand richiesto: parse-config | start-run | run-folder | skip-folder | folder-error | finish-run",
+            "Subcommand required: parse-config | start-run | run-folder | skip-folder | folder-error | finish-run",
             file=sys.stderr,
         )
         return 2
@@ -525,7 +525,7 @@ def main() -> int:
     if sub == "finish-run":
         return cmd_finish_run(rest)
 
-    print(f"Subcommand sconosciuto: {sub}", file=sys.stderr)
+    print(f"Unknown subcommand: {sub}", file=sys.stderr)
     return 2
 
 

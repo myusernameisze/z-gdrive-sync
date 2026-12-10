@@ -1,9 +1,9 @@
-# Regole di esclusione per rclone bisync (--filters-file) e watcher.py
-# ATTENZIONE: se modifichi questo file dopo l'inizializzazione,
-# rclone bisync rilevera il cambio MD5 e dovrai rilanciare:
+# Exclusion rules for rclone bisync (--filters-file) and watcher.py
+# WARNING: if you modify this file after initialization,
+# rclone bisync will detect the MD5 change and you must re-run:
 # ./sync.sh --init
 
-# File temporanei OS / editor / bytecode
+# OS / editor / bytecode temporary files
 - .DS_Store
 - Thumbs.db
 - desktop.ini
@@ -14,7 +14,7 @@
 - *.pyc
 - *.pyo
 
-# Directory VCS, dipendenze, build e cache (directory pruning con /**)
+# VCS, dependencies, build, and cache directories (directory pruning via /**)
 - .git/**
 - node_modules/**
 - .pnpm-store/**

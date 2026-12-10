@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Garantisce che cron trovi rclone (snap) e gli strumenti standard
+# Ensure cron finds snap rclone and standard tools
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
 
 PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,20 +22,20 @@ TARGET_FILTER=""
 
 usage() {
   cat <<'EOF'
-Uso: sync.sh [opzioni] [cartella]
+Usage: sync.sh [options] [folder]
 
-Sincronizza bidirezionalmente (rclone bisync) le coppie "sorgente -> destinazione"
-configurate in ~/sysadmin/gdrive-sync/folders.conf (o $GDRIVE_SYNC_WORKDIR) e aggiorna
-status.json per l'indicatore GNOME.
+Bidirectionally syncs (rclone bisync) the "local -> remote" pairs configured in
+~/sysadmin/gdrive-sync/folders.conf (or $GDRIVE_SYNC_WORKDIR) and updates
+status.json for the GNOME Shell indicator.
 
-Opzioni:
-  --init       Prima sincronizzazione (--resync); crea la cartella mancante se serve
-  --dry-run    Simula le operazioni senza modificare file ne status.json
-  --force      Bypassa il blocco --max-delete (solo se hai cancellato molti file volutamente)
-  --full       Forza il controllo completo rclone bisync ignorando la cache inotify/Drive
-  -h, --help   Mostra questo aiuto
+Options:
+  --init       Initial sync (--resync); creates missing local/remote root folders
+  --dry-run    Simulate operations without modifying files or status.json
+  --force      Bypass the --max-delete safety limit (only after intentional mass deletes)
+  --full       Force a full rclone bisync check, bypassing the inotify/Drive cache
+  -h, --help   Show this help message
 
-Esempi:
+Examples:
   ./sync.sh --init --dry-run Archive
   ./sync.sh --init Archive
   ./sync.sh --dry-run
@@ -67,13 +67,13 @@ while [[ $# -gt 0 ]]; do
       exit 0
       ;;
     -*)
-      echo "Opzione non riconosciuta: $1" >&2
+      echo "Unknown option: $1" >&2
       usage >&2
       exit 1
       ;;
     *)
       if [[ -n "$TARGET_FILTER" ]]; then
-        echo "Specifica al massimo una cartella come argomento." >&2
+        echo "Specify at most one folder argument." >&2
         exit 1
       fi
       TARGET_FILTER="${1%/}"
@@ -85,21 +85,21 @@ done
 mkdir -p "$WORK_DIR"
 
 if [[ ! -f "$FOLDERS_FILE" ]]; then
-  echo "ERRORE: file di configurazione non trovato: $FOLDERS_FILE" >&2
+  echo "ERROR: configuration file not found: $FOLDERS_FILE" >&2
   exit 1
 fi
 
 if ! command -v rclone >/dev/null 2>&1; then
-  echo "ERRORE: rclone non trovato nel PATH ($PATH)." >&2
+  echo "ERROR: rclone not found in PATH ($PATH)." >&2
   exit 1
 fi
 
 if ! command -v python3 >/dev/null 2>&1; then
-  echo "ERRORE: python3 non trovato nel PATH." >&2
+  echo "ERROR: python3 not found in PATH." >&2
   exit 1
 fi
 
-# Rotazione semplice del log se supera 2 MB
+# Rotate log file when larger than 2 MB
 if [[ -f "$LOG_FILE" ]]; then
   log_size="$(stat -c%s "$LOG_FILE" 2>/dev/null || echo 0)"
   if [[ "$log_size" -gt 2097152 ]]; then
@@ -107,14 +107,14 @@ if [[ -f "$LOG_FILE" ]]; then
   fi
 fi
 
-# Impedisce esecuzioni simultanee
+# Prevent concurrent runs
 exec 9>"$LOCK_FILE"
 if ! flock -n 9; then
-  echo "Un'altra sincronizzazione e gia in corso (lock: $LOCK_FILE)." >&2
+  echo "Another sync is already running (lock: $LOCK_FILE)." >&2
   exit 0
 fi
 
-# Carica e valida sorgenti e destinazioni direttamente da folders.conf
+# Load and validate local/remote pairs from folders.conf
 FOLDERS_JSON="$(python3 "$STATUS_HELPER" parse-config "$FOLDERS_FILE" "$TARGET_FILTER")"
 
 KEYS=()
@@ -132,9 +132,9 @@ for item in json.loads(sys.argv[1]):
 
 if [[ "${#KEYS[@]}" -eq 0 ]]; then
   if [[ -n "$TARGET_FILTER" ]]; then
-    echo "ERRORE: '${TARGET_FILTER}' non trovata in ${FOLDERS_FILE}." >&2
+    echo "ERROR: '${TARGET_FILTER}' not found in ${FOLDERS_FILE}." >&2
   else
-    echo "Nessuna cartella configurata in ${FOLDERS_FILE}." >&2
+    echo "No folders configured in ${FOLDERS_FILE}." >&2
   fi
   exit 1
 fi
@@ -166,7 +166,7 @@ FAILED=0
 
 cleanup_on_signal() {
   if [[ "$RUN_STARTED" -eq 1 && "$DRY_RUN" -eq 0 ]]; then
-    python3 "$STATUS_HELPER" finish-run "$STATUS_FILE" 1 "Sincronizzazione interrotta da segnale"
+    python3 "$STATUS_HELPER" finish-run "$STATUS_FILE" 1 "Sync interrupted by signal"
   fi
   exit 130
 }
@@ -178,7 +178,7 @@ if [[ "$INIT_MODE" -eq 1 || "$FORCE_MODE" -eq 1 || "$FULL_MODE" -eq 1 ]]; then
 fi
 
 if ! CHECK_JSON="$(python3 "${PROJECT_DIR}/change_detector.py" check "$WORK_DIR" "$FOLDERS_JSON" "$FORCE_CHECK" "$DRY_RUN")"; then
-  echo "ATTENZIONE: change_detector.py ha restituito un errore; eseguo sync completo di sicurezza." >&2
+  echo "WARNING: change_detector.py failed; falling back to full sync check." >&2
   CHECK_JSON="{}"
 fi
 
@@ -211,7 +211,7 @@ else:
 
   if [[ "$needs_sync" == "0" && -d "$local_path" ]]; then
     if [[ "$DRY_RUN" -eq 1 ]]; then
-      echo "[dry-run] SKIP ${key}: nessuna modifica locale o su Drive (${skip_reason})"
+      echo "[dry-run] SKIP ${key}: no local or Drive changes (${skip_reason})"
     else
       python3 "$STATUS_HELPER" skip-folder "$STATUS_FILE" "$LOG_FILE" "$key" "$local_path" "$remote_path" "$skip_reason"
     fi
@@ -226,8 +226,8 @@ else:
   fi
 
   if [[ "$local_exists" -eq 0 && "$remote_exists" -eq 0 ]]; then
-    msg="Cartella assente sia in locale (${local_path}) sia su remoto (${remote_path})"
-    echo "ATTENZIONE: ${msg}" >&2
+    msg="Folder missing both locally (${local_path}) and remotely (${remote_path})"
+    echo "WARNING: ${msg}" >&2
     if [[ "$DRY_RUN" -eq 0 ]]; then
       python3 "$STATUS_HELPER" folder-error "$STATUS_FILE" "$key" "$local_path" "$remote_path" "$msg"
     fi
@@ -238,22 +238,22 @@ else:
   if [[ "$INIT_MODE" -eq 1 ]]; then
     if [[ "$local_exists" -eq 0 ]]; then
       if [[ "$DRY_RUN" -eq 1 ]]; then
-        echo "[dry-run] Creerei cartella locale: ${local_path}"
+        echo "[dry-run] Would create local folder: ${local_path}"
       else
         mkdir -p "$local_path"
       fi
     fi
     if [[ "$remote_exists" -eq 0 ]]; then
       if [[ "$DRY_RUN" -eq 1 ]]; then
-        echo "[dry-run] Creerei cartella remota: ${remote_path}"
+        echo "[dry-run] Would create remote folder: ${remote_path}"
       else
         rclone mkdir "$remote_path"
       fi
     fi
   else
     if [[ "$local_exists" -eq 0 || "$remote_exists" -eq 0 ]]; then
-      msg="Manca una cartella (locale=${local_exists}, remoto=${remote_exists}). Esegui --init"
-      echo "ERRORE [${key}]: ${msg}" >&2
+      msg="Missing folder (local=${local_exists}, remote=${remote_exists}). Run --init"
+      echo "ERROR [${key}]: ${msg}" >&2
       if [[ "$DRY_RUN" -eq 0 ]]; then
         python3 "$STATUS_HELPER" folder-error "$STATUS_FILE" "$key" "$local_path" "$remote_path" "$msg"
       fi
@@ -267,7 +267,7 @@ else:
     echo "[dry-run] ${local_path} <-> ${remote_path}"
     echo "============================================================"
     if [[ "$INIT_MODE" -eq 1 && ( "$local_exists" -eq 0 || "$remote_exists" -eq 0 ) ]]; then
-      echo "[dry-run] Prima inizializzazione: verrebbe creata la cartella mancante e sincronizzati i file."
+      echo "[dry-run] Initial sync: would create missing folder and sync files."
       if [[ "$local_exists" -eq 1 ]]; then
         rclone size "$local_path"
         rclone ls "$local_path" | sed -n '1,30p'
@@ -289,7 +289,7 @@ else:
     -- rclone bisync "$local_path" "$remote_path" "${BASE_OPTS[@]}" \
        --use-json-log --stats 2s --stats-log-level NOTICE --verbose; then
     if ! python3 "${PROJECT_DIR}/change_detector.py" mark-synced "$WORK_DIR" "$key" "$local_path" "$remote_path" "$SYNC_START_TS"; then
-      echo "ATTENZIONE [${key}]: aggiornamento change_state.json non riuscito." >&2
+      echo "WARNING [${key}]: failed to update change_state.json." >&2
     fi
   else
     FAILED=1

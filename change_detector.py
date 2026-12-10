@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rilevamento rapido modifiche locali (watch_state.json) e remote (Google Drive API changes)."""
+"""Fast change detection for local (watch_state.json) and remote (Google Drive API changes)."""
 
 from __future__ import annotations
 
@@ -169,7 +169,7 @@ def refresh_rclone_token(remote_name: str) -> bool:
 
 
 def get_drive_access_token(remote_name: str, force_refresh: bool = False) -> tuple[str | None, str | None]:
-    """Ritorna (access_token, error_reason). Non stampa ne logga mai segreti."""
+    """Return (access_token, error_reason). Never prints or logs secrets."""
     cfg_path = get_rclone_config_path()
     if cfg_path is None:
         return None, "rclone_config_missing"
@@ -292,7 +292,7 @@ def resolve_remote_folder_id(
 ) -> str | None:
     remote_name, rel_remote = split_remote_path(remote_path)
 
-    # Tentativo rapido via rclone lsjson --stat (supporta mock o rclone con ID)
+    # Fast path via rclone lsjson --stat (supports mocks or rclone builds returning ID)
     try:
         proc = subprocess.run(
             ["rclone", "lsjson", "--stat", remote_path],
@@ -342,7 +342,7 @@ def resolve_remote_folder_id(
 def resolve_remote_folder_ids_batch(
     remote_paths: list[str], token_cache: dict[str, str]
 ) -> dict[str, str | None]:
-    """Risolve in batch gli ID Drive raggruppando per cartella padre."""
+    """Resolve Drive folder IDs in batch grouped by parent directory."""
     resolved: dict[str, str | None] = {}
     by_parent: dict[str, list[tuple[str, str]]] = {}
     root_paths: list[str] = []
@@ -461,12 +461,11 @@ def poll_drive_changes(
     from_mark_synced: bool = False,
     mark_synced_key: str | None = None,
 ) -> dict[str, str]:
-    """Aggiorna root_ids, parent_cache e page_tokens; ritorna {remote_path: error_reason}."""
+    """Update root_ids, parent_cache, and page_tokens; return {remote_path: error_reason}."""
     root_ids: dict[str, str] = change_state.setdefault("root_ids", {})
     parent_cache: dict[str, str] = change_state.setdefault("parent_cache", {})
     page_tokens: dict[str, str] = change_state.setdefault("page_tokens", {})
 
-    # Migra eventuale vecchio campo singolo page_token se presente
     remote_errors: dict[str, str] = {}
     token_cache: dict[str, str] = {}
 
@@ -476,7 +475,7 @@ def poll_drive_changes(
         by_remote.setdefault(rname, []).append(item)
 
     for rname, rfolders in by_remote.items():
-        # Verifica tipo remote e token OAuth
+        # Verify remote type and OAuth token
         _, tok_err = get_drive_access_token(rname)
         if tok_err is not None:
             for item in rfolders:
@@ -489,7 +488,7 @@ def poll_drive_changes(
             )
             continue
 
-        # Risolvi root_ids mancanti (o --refresh-roots) in batch per cartella padre
+        # Resolve missing root_ids (or all on --refresh-roots) in batch by parent folder
         to_resolve = [
             item["remote_path"]
             for item in rfolders
@@ -532,7 +531,7 @@ def poll_drive_changes(
                 mark_remote_folders_dirty(change_state, rfolders, "remote_change")
             continue
 
-        # Helper per risalire i parent fino a root_ids o radice Drive
+        # Helper to walk parent IDs up to root_ids or Drive root
         file_parent_memo: dict[str, list[str]] = {}
         parent_lookups = 0
         burst_hit = False
@@ -850,7 +849,7 @@ def cmd_check(args: list[str]) -> int:
 
     if len(positional) < 4:
         print(
-            "Uso: check <work_dir> <folders_json> <force_full:0|1> <dry_run:0|1> [--refresh-roots]",
+            "Usage: check <work_dir> <folders_json> <force_full:0|1> <dry_run:0|1> [--refresh-roots]",
             file=sys.stderr,
         )
         return 2
@@ -907,7 +906,7 @@ def cmd_mark_synced(args: list[str]) -> int:
 
     if len(positional) < 5:
         print(
-            "Uso: mark-synced <work_dir> <key> <local_path> <remote_path> <sync_start_ts> [--refresh-roots]",
+            "Usage: mark-synced <work_dir> <key> <local_path> <remote_path> <sync_start_ts> [--refresh-roots]",
             file=sys.stderr,
         )
         return 2
@@ -927,8 +926,8 @@ def cmd_mark_synced(args: list[str]) -> int:
         "local_path": local_path,
         "remote_path": remote_path,
     }
-    # Carica tutte le cartelle configurate (preferendo folders.conf) per preservare
-    # eventuali modifiche remote concorrenti anche durante il primo --init
+    # Load all configured folders (preferring folders.conf) so concurrent
+    # remote changes to sibling folders are preserved even on first --init
     known_items: list[dict[str, str]] = [item]
     seen_keys = {key}
     folders_conf = work_dir / "folders.conf"
@@ -982,7 +981,7 @@ def cmd_mark_synced(args: list[str]) -> int:
 
 def main() -> int:
     if len(sys.argv) < 2:
-        print("Subcommand richiesto: check | mark-synced", file=sys.stderr)
+        print("Subcommand required: check | mark-synced", file=sys.stderr)
         return 2
 
     sub = sys.argv[1]
@@ -992,7 +991,7 @@ def main() -> int:
     if sub == "mark-synced":
         return cmd_mark_synced(rest)
 
-    print(f"Subcommand sconosciuto: {sub}", file=sys.stderr)
+    print(f"Unknown subcommand: {sub}", file=sys.stderr)
     return 2
 
 

@@ -12,7 +12,7 @@ if command -v systemctl >/dev/null 2>&1; then
   systemctl --user disable --now "$SERVICE_NAME" 2>/dev/null || true
   rm -f "$SERVICE_DST"
   systemctl --user daemon-reload || true
-  echo "Servizio '${SERVICE_NAME}' disabilitato e rimosso."
+  echo "Service '${SERVICE_NAME}' disabled and removed."
 else
   rm -f "$SERVICE_DST"
 fi
@@ -22,7 +22,7 @@ if command -v gnome-extensions >/dev/null 2>&1; then
 fi
 if [[ -e "$EXT_DST" || -L "$EXT_DST" ]]; then
   rm -rf "$EXT_DST"
-  echo "Estensione GNOME rimossa: ${EXT_DST}"
+  echo "Removed GNOME extension: ${EXT_DST}"
 fi
 
 current_cron="$(crontab -l 2>/dev/null || true)"
@@ -33,7 +33,7 @@ if [[ -n "$current_cron" ]] && grep -Fq "${PROJECT_DIR}/sync.sh" <<<"$current_cr
   else
     crontab -r 2>/dev/null || true
   fi
-  echo "Voce cron per ${PROJECT_DIR}/sync.sh rimossa."
+  echo "Removed cron entry for ${PROJECT_DIR}/sync.sh."
 fi
 
-echo "I dati e le configurazioni in ${WORK_DIR} sono stati mantenuti."
+echo "Configuration and state files in ${WORK_DIR} were preserved."

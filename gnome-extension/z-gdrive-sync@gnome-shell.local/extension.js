@@ -171,7 +171,7 @@ function getFileMtimeSec(path) {
 const GDriveSyncLed = GObject.registerClass(
 class GDriveSyncLed extends PanelMenu.Button {
     _init() {
-        // dontCreateMenu = true -> sola visualizzazione pura
+        // dontCreateMenu = true -> display-only indicator
         super._init(0.0, 'GDrive Sync LED', true);
 
         this.track_hover = true;
@@ -194,8 +194,8 @@ class GDriveSyncLed extends PanelMenu.Button {
             style_class: 'gdrive-led-box',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        // Etichetta a larghezza fissa a sinistra del LED:
-        // nel pannello destro di GNOME il LED resta ancorato allo stesso pixel
+        // Fixed-width label to the left of the LED:
+        // keeps the LED anchored to the exact same pixel in GNOME's right panel
         box.add_child(this._panelLabel);
         box.add_child(this._led);
         this.add_child(box);
@@ -245,7 +245,7 @@ class GDriveSyncLed extends PanelMenu.Button {
                     this._refresh();
             });
         } catch {
-            // Il polling periodico resta attivo come fallback
+            // Periodic polling remains active as fallback
         }
     }
 
@@ -274,7 +274,7 @@ class GDriveSyncLed extends PanelMenu.Button {
                     effectiveState: 'error',
                     status: null,
                     configured,
-                    staleError: 'Nessun aggiornamento dal cron da oltre 1 ora',
+                    staleError: 'No update from cron for over 1 hour',
                 };
             }
             return {
@@ -289,7 +289,7 @@ class GDriveSyncLed extends PanelMenu.Button {
         let staleError = null;
         if (effectiveState === 'running' && status.pid && !isPidAlive(status.pid)) {
             effectiveState = 'error';
-            staleError = 'Processo di sync interrotto inaspettatamente';
+            staleError = 'Sync process terminated unexpectedly';
         }
 
         if (effectiveState === 'idle' && configured.length > 0 && monoSec >= this._graceUntilMonoSec) {
@@ -301,7 +301,7 @@ class GDriveSyncLed extends PanelMenu.Button {
 
             if (lastNewsSec <= 0 || (realSec - lastNewsSec) > STALE_TIMEOUT_SEC) {
                 effectiveState = 'error';
-                staleError = 'Nessun aggiornamento dal cron da oltre 1 ora';
+                staleError = 'No update from cron for over 1 hour';
             }
         }
 
@@ -368,11 +368,11 @@ class GDriveSyncLed extends PanelMenu.Button {
     _rebuildTooltip(effectiveState, status, configured, staleError) {
         this._tooltip.destroy_all_children();
 
-        let titleText = 'GDrive Sync — Inattivo';
+        let titleText = 'GDrive Sync — Idle';
         if (effectiveState === 'running')
-            titleText = 'GDrive Sync — Sincronizzazione in corso';
+            titleText = 'GDrive Sync — Sync in progress';
         else if (effectiveState === 'error')
-            titleText = 'GDrive Sync — Errore';
+            titleText = 'GDrive Sync — Error';
 
         this._tooltip.add_child(new St.Label({
             text: titleText,
@@ -383,17 +383,17 @@ class GDriveSyncLed extends PanelMenu.Button {
         if (effectiveState === 'running') {
             const started = formatTime(status?.started_at);
             this._tooltip.add_child(new St.Label({
-                text: started ? `Avviato alle ${started}` : 'In esecuzione...',
+                text: started ? `Started at ${started}` : 'Running...',
                 style_class: 'gdrive-tooltip-sub',
             }));
         } else if (lastTime) {
             this._tooltip.add_child(new St.Label({
-                text: `Ultimo giro: ${lastTime}`,
+                text: `Last check: ${lastTime}`,
                 style_class: 'gdrive-tooltip-sub',
             }));
         } else {
             this._tooltip.add_child(new St.Label({
-                text: 'Nessuna sincronizzazione eseguita finora',
+                text: 'No sync run yet',
                 style_class: 'gdrive-tooltip-sub',
             }));
         }
@@ -422,7 +422,7 @@ class GDriveSyncLed extends PanelMenu.Button {
 
         if (orderedKeys.length === 0) {
             this._tooltip.add_child(new St.Label({
-                text: 'Nessuna cartella configurata in folders.conf',
+                text: 'No folders configured in folders.conf',
                 style_class: 'gdrive-tooltip-row gdrive-row-pending',
             }));
             return;
@@ -436,7 +436,7 @@ class GDriveSyncLed extends PanelMenu.Button {
             let rowClass = 'gdrive-tooltip-row gdrive-row-pending';
 
             if (!info) {
-                lineText = `○ ${key} — in attesa di inizializzazione`;
+                lineText = `○ ${key} — awaiting initialization`;
             } else if (info.state === 'running') {
                 const rem = Number(info.remaining || 0);
                 const done = Number(info.transfers || 0);
@@ -447,11 +447,11 @@ class GDriveSyncLed extends PanelMenu.Button {
                 const totalBytes = Number(info.total_bytes || 0);
 
                 if (tot > 0)
-                    lineText = `● ${key} — ${done}/${tot} file (${rem} rimanenti)`;
+                    lineText = `● ${key} — ${done}/${tot} files (${rem} left)`;
                 else if (totChk > 0)
-                    lineText = `● ${key} — scansione ${chk}/${totChk} file`;
+                    lineText = `● ${key} — scanning ${chk}/${totChk} files`;
                 else
-                    lineText = `● ${key} — scansione (${chk} controllati)`;
+                    lineText = `● ${key} — scanning (${chk} checked)`;
 
                 const parts = [];
                 const speedStr = formatSpeedWithArrow(info);
@@ -464,7 +464,7 @@ class GDriveSyncLed extends PanelMenu.Button {
                 const etaStr = formatEta(info.eta);
                 if (etaStr)
                     parts.push(`ETA ${etaStr}`);
-                detailText = parts.length > 0 ? parts.join(' · ') : 'In preparazione...';
+                detailText = parts.length > 0 ? parts.join(' · ') : 'Preparing...';
 
                 rowClass = 'gdrive-tooltip-row gdrive-row-running';
             } else if (info.state === 'error') {
@@ -473,18 +473,18 @@ class GDriveSyncLed extends PanelMenu.Button {
                 const totalBytes = Number(info.total_bytes || 0);
                 const metaParts = [];
                 if (rem > 0)
-                    metaParts.push(`${rem} rimanenti`);
+                    metaParts.push(`${rem} left`);
                 if (totalBytes > 0)
                     metaParts.push(`${formatBytes(bytesDone)}/${formatBytes(totalBytes)}`);
                 const metaStr = metaParts.length > 0 ? ` (${metaParts.join(', ')})` : '';
-                lineText = `✗ ${key} — ERRORE${metaStr}`;
+                lineText = `✗ ${key} — ERROR${metaStr}`;
                 if (info.last_error) {
                     detailText = info.last_error;
                     detailClass = 'gdrive-tooltip-detail-error';
                 }
                 rowClass = 'gdrive-tooltip-row gdrive-row-error';
             } else if (info.state === 'pending') {
-                lineText = `○ ${key} — in coda`;
+                lineText = `○ ${key} — queued`;
                 rowClass = 'gdrive-tooltip-row gdrive-row-pending';
             } else if (info.state === 'ok') {
                 const done = Number(info.transfers || 0);
@@ -495,10 +495,10 @@ class GDriveSyncLed extends PanelMenu.Button {
 
                 if (done > 0 || bytesDone > 0) {
                     const bytesPart = bytesDone > 0 ? ` (${formatBytes(bytesDone)})` : '';
-                    lineText = `✓ ${key} — ${done} file trasferiti${bytesPart}${timePart}`;
+                    lineText = `✓ ${key} — ${done} ${done === 1 ? 'file' : 'files'} transferred${bytesPart}${timePart}`;
                 } else {
-                    const chkPart = chk > 0 ? ` (${chk} controllati)` : '';
-                    lineText = `✓ ${key} — 0 da sincronizzare${chkPart}${timePart}`;
+                    const chkPart = chk > 0 ? ` (${chk} checked)` : '';
+                    lineText = `✓ ${key} — up to date${chkPart}${timePart}`;
                 }
                 rowClass = 'gdrive-tooltip-row gdrive-row-ok';
             } else {

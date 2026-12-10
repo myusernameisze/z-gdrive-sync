@@ -1,7 +1,7 @@
 {
   "uuid": "z-gdrive-sync@gnome-shell.local",
   "name": "z-gdrive-sync LED",
-  "description": "Indicatore LED per GNOME Shell con telemetria live per rclone bisync su Google Drive",
+  "description": "GNOME Shell top-bar status LED and live hover telemetry for zero-scan rclone bisync on Google Drive",
   "shell-version": ["47", "48", "49", "50", "51"],
   "version": 1,
   "url": "https://github.com/myusernameisze/z-gdrive-sync"

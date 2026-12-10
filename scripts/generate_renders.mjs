@@ -471,18 +471,18 @@ function renderHero(outDir) {
     const tooltipY = barH + 8;
 
     drawTooltip(cr, tooltipX, tooltipY, {
-        title: 'GDrive Sync — Sincronizzazione in corso',
-        subtitle: 'Avviato alle 14:30',
+        title: 'GDrive Sync — Sync in progress',
+        subtitle: 'Started at 14:30',
         rows: [
-            { state: 'ok', text: '✓ Archive — 0 da sincronizzare · 14:30' },
-            { state: 'ok', text: '✓ Documents — 2 file trasferiti (1.4 MB) · 14:30' },
-            { state: 'ok', text: '✓ Pictures — 0 da sincronizzare · 14:30' },
+            { state: 'ok', text: '✓ Archive — up to date · 14:30' },
+            { state: 'ok', text: '✓ Documents — 2 files transferred (1.4 MB) · 14:30' },
+            { state: 'ok', text: '✓ Pictures — up to date · 14:30' },
             {
                 state: 'running',
-                text: '● Projects — 3/8 file (5 rimanenti)',
+                text: '● Projects — 3/8 files (5 left)',
                 detail: '↑ 18.4 MB/s · 42.6 MB / 118.0 MB · ETA 4s',
             },
-            { state: 'pending', text: '○ Videos — in coda' },
+            { state: 'pending', text: '○ Videos — queued' },
         ],
     });
 
@@ -507,53 +507,53 @@ function renderStates(outDir) {
 
     const columns = [
         {
-            caption: '1. Inattivo / Skip < 1s (LED spento)',
+            caption: '1. Idle / < 1s Skip (LED off)',
             state: 'idle',
             panelLabel: null,
             tooltip: {
-                title: 'GDrive Sync — Inattivo',
-                subtitle: 'Ultimo giro: 14:30',
+                title: 'GDrive Sync — Idle',
+                subtitle: 'Last check: 14:30',
                 rows: [
-                    { state: 'ok', text: '✓ Archive — 0 da sincronizzare · 14:30' },
-                    { state: 'ok', text: '✓ Documents — 0 da sincronizzare · 14:30' },
-                    { state: 'ok', text: '✓ Pictures — 0 da sincronizzare · 14:30' },
-                    { state: 'ok', text: '✓ Projects — 0 da sincronizzare · 14:30' },
-                    { state: 'ok', text: '✓ Videos — 0 da sincronizzare · 14:30' },
+                    { state: 'ok', text: '✓ Archive — up to date · 14:30' },
+                    { state: 'ok', text: '✓ Documents — up to date · 14:30' },
+                    { state: 'ok', text: '✓ Pictures — up to date · 14:30' },
+                    { state: 'ok', text: '✓ Projects — up to date · 14:30' },
+                    { state: 'ok', text: '✓ Videos — up to date · 14:30' },
                 ],
             },
         },
         {
-            caption: '2. Scansione in corso (LED verde)',
+            caption: '2. Scanning in progress (Green LED)',
             state: 'running',
             panelLabel: 'Check 284/712',
             tooltip: {
-                title: 'GDrive Sync — Sincronizzazione in corso',
-                subtitle: 'Avviato alle 14:30',
+                title: 'GDrive Sync — Sync in progress',
+                subtitle: 'Started at 14:30',
                 rows: [
-                    { state: 'ok', text: '✓ Archive — 0 da sincronizzare · 14:30' },
-                    { state: 'ok', text: '✓ Documents — 0 da sincronizzare · 14:30' },
+                    { state: 'ok', text: '✓ Archive — up to date · 14:30' },
+                    { state: 'ok', text: '✓ Documents — up to date · 14:30' },
                     {
                         state: 'running',
-                        text: '● Projects — scansione 284/712 file',
-                        detail: 'In preparazione...',
+                        text: '● Projects — scanning 284/712 files',
+                        detail: 'Preparing...',
                     },
-                    { state: 'pending', text: '○ Videos — in coda' },
+                    { state: 'pending', text: '○ Videos — queued' },
                 ],
             },
         },
         {
-            caption: '3. Errore / Protezione (LED rosso)',
+            caption: '3. Error / Safety Lock (Red LED)',
             state: 'error',
             panelLabel: 'Err',
             tooltip: {
-                title: 'GDrive Sync — Errore',
-                subtitle: 'Ultimo giro: 14:00',
+                title: 'GDrive Sync — Error',
+                subtitle: 'Last check: 14:00',
                 topError: 'Projects: Bisync aborted (max-delete threshold exceeded)',
                 rows: [
-                    { state: 'ok', text: '✓ Archive — 0 da sincronizzare · 14:00' },
+                    { state: 'ok', text: '✓ Archive — up to date · 14:00' },
                     {
                         state: 'error',
-                        text: '✗ Projects — ERRORE',
+                        text: '✗ Projects — ERROR',
                         detail: 'Bisync aborted (max-delete threshold exceeded)',
                         detailError: true,
                     },

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Daemon inotify per rilevare modifiche locali nelle cartelle configurate di gdrive-sync."""
+"""inotify daemon to detect local changes in configured gdrive-sync folders."""
 
 from __future__ import annotations
 
@@ -181,7 +181,7 @@ def _extract_literal_prefix(pat: str) -> str:
 
 
 class FilterEngine:
-    """Valutatore compatibile con le regole di filters.txt di rclone."""
+    """Evaluator compatible with rclone filters.txt rules."""
 
     def __init__(self, rules: list[FilterRule]) -> None:
         self.rules = rules
@@ -263,7 +263,7 @@ class FilterEngine:
 
 
 class InotifyClient:
-    """Wrapper ctypes minimale su libc inotify."""
+    """Minimal ctypes wrapper around libc inotify."""
 
     def __init__(self) -> None:
         self._libc = ctypes.CDLL("libc.so.6", use_errno=True)
@@ -363,7 +363,7 @@ class SyncWatcher:
             )
         except OSError as exc:
             print(
-                f"[watcher] ATTENZIONE: impossibile monitorare {self.work_dir}: {exc}",
+                f"[watcher] WARNING: unable to watch {self.work_dir}: {exc}",
                 file=sys.stderr,
             )
 
@@ -376,13 +376,13 @@ class SyncWatcher:
             if exc.errno == errno.ENOSPC:
                 if not folder.overflow:
                     print(
-                        f"[watcher] ATTENZIONE: limite inotify ENOSPC raggiunto per {folder.key} ({dir_path})",
+                        f"[watcher] WARNING: inotify ENOSPC watch limit reached for {folder.key} ({dir_path})",
                         file=sys.stderr,
                     )
                 folder.overflow = True
             elif exc.errno not in (errno.ENOENT, errno.ENOTDIR, errno.EACCES):
                 print(
-                    f"[watcher] Errore watch {dir_path}: {exc}",
+                    f"[watcher] Watch error for {dir_path}: {exc}",
                     file=sys.stderr,
                 )
             return
@@ -457,13 +457,13 @@ class SyncWatcher:
         try:
             configured = parse_folders_conf(self.folders_file)
         except (FileNotFoundError, ValueError) as exc:
-            print(f"[watcher] Errore lettura folders.conf: {exc}", file=sys.stderr)
+            print(f"[watcher] Error reading folders.conf: {exc}", file=sys.stderr)
             return
 
         new_folders: dict[str, FolderState] = {}
         configured_keys = {item["key"]: item["local_path"] for item in configured}
 
-        # Rimuovi cartelle non piu presenti o cambiate
+        # Remove watches for deleted or changed folders
         for old_key, old_folder in list(self.folders.items()):
             new_path = configured_keys.get(old_key)
             exists_now = os.path.isdir(old_folder.local_path)
@@ -586,7 +586,7 @@ class SyncWatcher:
 
             if mask & IN_Q_OVERFLOW:
                 print(
-                    "[watcher] ATTENZIONE: IN_Q_OVERFLOW rilevato sulla coda inotify",
+                    "[watcher] WARNING: IN_Q_OVERFLOW detected on inotify queue",
                     file=sys.stderr,
                 )
                 for folder in self.folders.values():
@@ -606,12 +606,12 @@ class SyncWatcher:
 
             self._handle_folder_event(wd, mask, name, moved_self_candidates)
 
-        # Pulisci eventuali sottodirectory spostate fuori dall'albero monitorato
+        # Clean up subdirectories moved outside the watched tree
         for key, dir_path, wd in moved_self_candidates:
             folder = self.folders.get(key)
             if folder is None:
                 continue
-            # Se la directory non e piu in dir_path (ne ri-mappata altrove sotto nuovo nome)
+            # Directory is no longer at dir_path (nor remapped under a new name)
             if folder.wds.get(dir_path) == wd and not os.path.isdir(dir_path):
                 self._remove_dir_watch(folder, dir_path)
                 self._mark_dirty()
@@ -676,7 +676,7 @@ class SyncWatcher:
                 self.flush_state(running=False)
             except OSError as exc:
                 print(
-                    f"[watcher] Errore salvataggio stato finale: {exc}",
+                    f"[watcher] Error saving final state: {exc}",
                     file=sys.stderr,
                 )
             self.selector.close()

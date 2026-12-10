@@ -1,101 +1,103 @@
 # z-gdrive-sync
 
-![Ubuntu / GNOME Shell 47–51](https://img.shields.io/badge/Ubuntu%20%2F%20GNOME%20Shell-47--51-E95420?style=flat-square&logo=ubuntu&logoColor=white)
-![Python 3.10+ stdlib](https://img.shields.io/badge/Python-3.10%2B%20stdlib-3776AB?style=flat-square&logo=python&logoColor=white)
-![rclone bisync](https://img.shields.io/badge/rclone-bisync-4285F4?style=flat-square)
-![Zero-Scan](https://img.shields.io/badge/Sync-Zero--Scan%20inotify%20%2B%20Drive%20Changes-2EC27E?style=flat-square)
+[![Ubuntu / GNOME Shell 47–51](https://img.shields.io/badge/Ubuntu%20%2F%20GNOME%20Shell-47--51-E95420?style=flat-square&logo=ubuntu&logoColor=white)](https://extensions.gnome.org/)
+[![Python 3.10+ stdlib](https://img.shields.io/badge/Python-3.10%2B%20stdlib-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![rclone bisync](https://img.shields.io/badge/rclone-bisync-4285F4?style=flat-square)](https://rclone.org/bisync/)
+[![Zero-Scan inotify + Drive Changes](https://img.shields.io/badge/Sync-Zero--Scan%20inotify%20%2B%20Drive%20Changes-2EC27E?style=flat-square)](https://developers.google.com/drive/api/guides/manage-changes)
 
-Sincronizzazione bidirezionale automatica con `rclone bisync` su Google Drive, accelerata da un daemon `inotify` + Google Drive Changes API e affiancata da un indicatore LED live per la barra superiore di GNOME Shell.
+Automated bidirectional Google Drive synchronization built on `rclone bisync`, accelerated by a Linux `inotify` daemon and Google Drive Changes API delta check, paired with a live GNOME Shell top-bar LED indicator.
 
-![z-gdrive-sync GNOME Shell widget](docs/images/hero-topbar-widget.png)
+![z-gdrive-sync GNOME Shell top-bar widget](docs/images/hero-topbar-widget.png)
 
-## Panoramica e architettura Zero-Scan
+## Overview & 3-Tier Zero-Scan Architecture
 
-Su cartelle di sviluppo con decine di migliaia di file (`node_modules`, `.git`, `.venv`, build cache), un controllo `rclone bisync` periodico può richiedere molti minuti anche quando non è cambiato nulla. `z-gdrive-sync` elimina le scansioni superflue con una pipeline a tre livelli:
+On developer workstations containing tens of thousands of files (`node_modules`, `.git`, `.venv`, build caches), a periodic `rclone bisync` sweep can take minutes per run even when zero files changed. `z-gdrive-sync` eliminates redundant disk and API scans through a three-tier pipeline:
 
-1. **Directory pruning (`filters.txt`):** regole `- <dir>/**` che escludono a monte VCS, dipendenze, bytecode e artefatti di build (`.git/**`, `node_modules/**`, `.venv/**`, `__pycache__/**`, `dist/**`, `target/**`, ecc.) sia lato `rclone` sia lato watcher.
-2. **Daemon locale `inotify` (`watcher.py`):** servizio utente `systemd` in pura stdlib Python (`libc.so.6` via `ctypes`) che mantiene watch solo sulle directory non escluse e registra l'ultimo timestamp di modifica atomico in `watch_state.json`, ignorando file temporanei ed editor swap.
-3. **Delta check remoto (`change_detector.py`):** prima di invocare `rclone bisync`, `sync.sh` confronta `watch_state.json` ed esegue una singola chiamata incrementale all'API Google Drive `changes` (`pageToken` persistito in `change_state.json`, con gestione automatica del refresh OAuth tramite `rclone` e protezione dai burst di cancellazioni).
+1. **Directory Pruning (`filters.txt`):** `- <dir>/**` exclusion rules prune VCS metadata, dependency trees, bytecode, and build artifacts (`.git/**`, `node_modules/**`, `.venv/**`, `__pycache__/**`, `dist/**`, `target/**`, etc.) at both the `rclone` traversal level and the local `inotify` watcher.
+2. **Local `inotify` Daemon (`watcher.py`):** A pure-stdlib Python `systemd --user` service (`libc.so.6` via `ctypes`) attaches watches only to non-excluded directories, ignores editor/OS swap files, hot-reloads on config edits, and atomically persists `last_event_ts` per folder to `watch_state.json`.
+3. **Remote Delta Check (`change_detector.py`):** Before invoking `rclone bisync`, `sync.sh` compares `watch_state.json` against a single incremental Google Drive `changes` API poll (`pageToken` persisted in `change_state.json`, with automatic OAuth token refresh via `rclone` and bulk-deletion burst protection).
 
-Solo le cartelle con modifiche locali o remote effettive avviano `rclone bisync`; tutti i cicli cron inattivi saltano il lavoro in **`< 1s`** mantenendo aggiornati `status.json` e il log.
+Only folders with actual local or remote changes invoke `rclone bisync`; idle cron cycles skip every clean folder in **`< 1s`** while keeping `status.json` and `sync.log` current.
 
-## Widget Ubuntu / GNOME Shell
+## Ubuntu / GNOME Shell Widget
 
-![Stati del widget GNOME Shell](docs/images/widget-states.png)
+![z-gdrive-sync GNOME Shell widget states](docs/images/widget-states.png)
 
-L'estensione (`gnome-extension/z-gdrive-sync@gnome-shell.local`) legge `status.json` in tempo reale (via `Gio.FileMonitor` + fallback a 3s) e mostra:
+The GNOME Shell extension (`gnome-extension/z-gdrive-sync@gnome-shell.local`, supporting **GNOME Shell 47–51**) monitors `status.json` via `Gio.FileMonitor` (with a 3-second polling fallback) and exposes three status states:
 
-- **LED spento (grigio):** inattivo, ultimo ciclo completato senza errori (nessuna etichetta nel pannello).
-- **LED verde (`Check ...` / `Sync N/M ↑↓ velocita`):** sincronizzazione o scansione in corso con etichetta a larghezza fissa a sinistra del pallino, così il LED resta ancorato esattamente allo stesso pixel della barra superiore; il tooltip al passaggio del mouse mostra progresso file, byte trasferiti, velocità istantanea ed ETA per ogni cartella.
-- **LED rosso (`Err`):** errore riportato da `rclone bisync`, processo interrotto inaspettatamente, oppure nessun aggiornamento dal cron da oltre 1 ora (con grace period di 1 ora al login e alla ripresa dalla sospensione per evitare falsi allarmi).
+- **Off (grey LED):** Idle, last cycle completed with no errors (no text label shown on the panel).
+- **Green LED (`Check ...` / `Sync N/M ↑↓ speed`):** Active scan or transfer. Uses a fixed-width label to the left of the dot so the LED stays anchored to the exact same pixel in GNOME's top-right panel. Hovering reveals per-folder transfer progress, byte counters, live throughput, and ETA.
+- **Red LED (`Err`):** Triggered when `rclone bisync` reports an error, a sync PID exits unexpectedly, or cron stops updating for over 1 hour (with a 1-hour grace period at login and after suspend/resume to avoid false alerts).
 
-## Requisiti
+## Requirements
 
-- Ubuntu / Linux con **GNOME Shell 47–51** (opzionale se usi solo la parte CLI/daemon).
-- **Python 3.10+** (solo libreria standard; nessuna dipendenza `pip` esterna).
-- **rclone** già installato e configurato con un remote Google Drive (es. `gdrive:`).
-- `systemd --user` (per il servizio `gdrive-sync-watcher.service`) e `cron` (opzionale per esecuzioni periodiche).
+- **Ubuntu** (or any Linux distribution running **GNOME Shell 47–51** if using the top-bar widget; CLI/daemon works standalone).
+- **Python 3.10+** (standard library only — zero external `pip` dependencies).
+- **rclone** installed and authenticated with a Google Drive remote (e.g. `gdrive:`).
+- `systemd --user` (for `gdrive-sync-watcher.service`) and `cron` (optional, for periodic execution).
 
-## Installazione
+## Quick Start & Installation
 
 ```bash
 git clone https://github.com/myusernameisze/z-gdrive-sync.git
 cd z-gdrive-sync
 
-# Installa estensione GNOME + servizio systemd watcher + cron ogni 30 minuti
+# Install GNOME extension, systemd watcher service, and 30-minute cron job
 ./install.sh --with-cron
 ```
 
-Opzioni disponibili per `install.sh`:
-- `./install.sh` — installa estensione GNOME, copia gli esempi in `~/sysadmin/gdrive-sync/` (solo se assenti) e abilita `gdrive-sync-watcher.service` senza modificare il crontab.
-- `./install.sh --with-cron` — aggiunge anche la voce cron `*/30 * * * * .../sync.sh`.
-- `./install.sh --pack-only` — genera solo `dist/z-gdrive-sync@gnome-shell.local.shell-extension.zip`.
+`install.sh` options:
+- `./install.sh` — installs the GNOME Shell extension, seeds missing configs in `~/sysadmin/gdrive-sync/` from `examples/`, and enables `gdrive-sync-watcher.service` without modifying your crontab.
+- `./install.sh --with-cron` — also adds `*/30 * * * * .../sync.sh >>.../sync.log 2>&1` to your user crontab.
+- `./install.sh --pack-only` — builds `dist/z-gdrive-sync@gnome-shell.local.shell-extension.zip` without installing.
 
-> **Nota Wayland:** alla prima installazione dell'estensione su GNOME/Wayland è necessario effettuare **logout/login** affinché GNOME Shell rilevi la nuova directory, poi eseguire:
+> [!NOTE]
+> On a first-time Wayland install, GNOME Shell only scans `~/.local/share/gnome-shell/extensions/` at session startup. Log out and back in once if prompted, then run:
 > ```bash
 > gnome-extensions enable z-gdrive-sync@gnome-shell.local
 > ```
 
-Per rimuovere estensione, servizio utente e voce cron (preservando dati e configurazioni in `~/sysadmin/gdrive-sync/`):
+To cleanly remove the GNOME extension, systemd user unit, and cron entry (while preserving your configuration and state files in `~/sysadmin/gdrive-sync/`):
+
 ```bash
 ./uninstall.sh
 ```
 
-## Configurazione
+## Configuration
 
-Per impostazione predefinita configurazione, stati e log risiedono in `~/sysadmin/gdrive-sync` (personalizzabile esportando `GDRIVE_SYNC_WORKDIR`):
+By default, configuration, state, and logs live in `~/sysadmin/gdrive-sync` (override via `GDRIVE_SYNC_WORKDIR`):
 
-- `folders.conf` (modello in `examples/folders.conf.example`): una coppia per riga nel formato:
+- `folders.conf` (template: `examples/folders.conf.example`) — one `local -> remote` pair per line:
   ```text
   ~/Archive -> gdrive:Backup/Archive
   ~/Projects -> gdrive:Backup/Projects
   ```
-- `filters.txt` (modello in `examples/filters.txt.example`): esclusioni file e directory `/**` condivise tra `rclone bisync` e `watcher.py`.
-- `status.json` — stato live consumato dal widget GNOME Shell.
-- `watch_state.json` — stato e conteggio watch `inotify` aggiornato da `watcher.py`.
-- `change_state.json` — token incrementale Drive API `changes` e cache dei `root_ids`.
-- `sync.log` — log dettagliato con rotazione automatica oltre 2 MB.
+- `filters.txt` (template: `examples/filters.txt.example`) — file and directory `/**` exclusion rules shared by `rclone bisync` and `watcher.py`.
+- `status.json` — live telemetry consumed by the GNOME Shell extension.
+- `watch_state.json` — `inotify` watch coverage and per-folder `last_event_ts` maintained by `watcher.py`.
+- `change_state.json` — Google Drive `changes` API `pageToken`, `root_ids`, and `parent_cache`.
+- `sync.log` — detailed sync log (automatically rotated above 2 MB).
 
-## Utilizzo CLI (`sync.sh`)
+## CLI Usage (`sync.sh`)
 
 ```bash
-# 1. Anteprima prima inizializzazione per una cartella (non modifica nulla)
+# 1. Preview initial sync for a folder without modifying files
 ./sync.sh --init --dry-run Archive
 
-# 2. Prima inizializzazione (obbligatoria una volta per ogni cartella nuova o dopo modifiche a filters.txt)
+# 2. Initialize bisync baseline (required once per new folder or after editing filters.txt)
 ./sync.sh --init Archive
 
-# 3. Ciclo di sync standard (usa inotify + Drive changes; < 1s se non ci sono modifiche)
+# 3. Standard sync pass (uses inotify + Drive changes; < 1s when clean)
 ./sync.sh
 
-# 4. Controllo completo forzato ignorando la cache inotify/Drive
+# 4. Force a full rclone bisync check bypassing the inotify/Drive cache
 ./sync.sh --full
 
-# 5. Bypassa la protezione --max-delete (solo dopo eliminazioni massive intenzionali)
+# 5. Bypass the --max-delete safety threshold after intentional mass deletions
 ./sync.sh --force Archive
 ```
 
-## Gestione servizio watcher (`systemd`)
+## Managing the `systemd` Watcher Service
 
 ```bash
 systemctl --user status gdrive-sync-watcher.service
@@ -103,27 +105,27 @@ systemctl --user restart gdrive-sync-watcher.service
 journalctl --user -u gdrive-sync-watcher.service -n 50 --no-pager
 ```
 
-## Struttura del repository
+## Repository Structure
 
 ```text
 z-gdrive-sync/
-├── sync.sh                                  # Orchestratore principale (flock + delta check + rclone bisync)
-├── watcher.py                               # Daemon inotify Linux (ctypes libc) con pruning da filters.txt
-├── change_detector.py                       # Analisi modifiche locali + Google Drive Changes API
-├── update_status.py                         # Helper atomico per status.json e parsing folders.conf
-├── gdrive-sync-watcher.service              # Template systemd user unit
-├── install.sh                               # Installer estensione GNOME + systemd + cron (--pack-only)
-├── uninstall.sh                             # Rimozione pulita estensione + systemd + cron
+├── sync.sh                                  # Main orchestrator (flock + delta check + rclone bisync)
+├── watcher.py                               # Linux inotify daemon (ctypes libc) with filters.txt pruning
+├── change_detector.py                       # Local watch_state + Google Drive Changes API detector
+├── update_status.py                         # Atomic status.json helper and folders.conf parser
+├── gdrive-sync-watcher.service              # systemd user unit template
+├── install.sh                               # Installer for GNOME extension, systemd service, and cron
+├── uninstall.sh                             # Clean uninstaller preserving workdir configs/data
 ├── examples/
-│   ├── folders.conf.example                 # Esempio coppie locale -> remoto
-│   └── filters.txt.example                  # Esempio esclusioni OS/editor/VCS/build/dipendenze
+│   ├── folders.conf.example                 # Example local -> remote folder pairs
+│   └── filters.txt.example                  # Example OS/editor/VCS/build/dependency exclusions
 ├── gnome-extension/
-│   └── z-gdrive-sync@gnome-shell.local/     # Estensione GNOME Shell 47-51
+│   └── z-gdrive-sync@gnome-shell.local/     # GNOME Shell 47-51 extension
 │       ├── extension.js
 │       ├── metadata.json
 │       └── stylesheet.css
 ├── scripts/
-│   └── generate_renders.mjs                 # Generatore screenshot 2x Retina (gjs + Cairo/Pango)
+│   └── generate_renders.mjs                 # 2x Retina screenshot generator (gjs + Cairo/Pango)
 └── docs/
     └── images/
         ├── hero-topbar-widget.png
