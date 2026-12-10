@@ -329,6 +329,7 @@ class SyncWatcher:
     def __init__(self, work_dir: Path) -> None:
         self.work_dir = work_dir
         self.work_dir.mkdir(parents=True, exist_ok=True)
+        self.work_dir_real = os.path.realpath(str(self.work_dir))
         self.folders_file = self.work_dir / "folders.conf"
         self.filters_file = self.work_dir / "filters.txt"
         self.state_file = self.work_dir / "watch_state.json"
@@ -389,6 +390,8 @@ class SyncWatcher:
 
         folder.wds[dir_path] = wd
         self.wd_refs.setdefault(wd, set()).add((folder.key, dir_path))
+        if os.path.realpath(dir_path) == self.work_dir_real:
+            self.workdir_wd = wd
 
     def _remove_dir_watch(self, folder: FolderState, dir_path: str) -> None:
         wd = folder.wds.pop(dir_path, None)
@@ -399,7 +402,25 @@ class SyncWatcher:
             refs.discard((folder.key, dir_path))
             if not refs:
                 self.wd_refs.pop(wd, None)
-                self.inotify.rm_watch(wd)
+                if wd == self.workdir_wd:
+                    try:
+                        self.workdir_wd = self.inotify.add_watch(
+                            str(self.work_dir), WORKDIR_WATCH_MASK
+                        )
+                    except OSError:
+                        pass
+                else:
+                    self.inotify.rm_watch(wd)
+
+    def is_workdir_runtime_file(self, full_path: str) -> bool:
+        if os.path.realpath(os.path.dirname(full_path)) != self.work_dir_real:
+            return False
+        base = os.path.basename(full_path)
+        if base in ("gdrive-bisync.lock", "filters.txt.md5"):
+            return True
+        return base.startswith(
+            ("sync.log", "status.json", "watch_state.json", "change_state.json")
+        )
 
     def _remove_folder_watches(self, folder: FolderState) -> None:
         for dir_path in list(folder.wds.keys()):
@@ -487,7 +508,10 @@ class SyncWatcher:
             ):
                 new_folders[key] = prev
             else:
-                new_folders[key] = self._setup_folder(key, local_path)
+                created = self._setup_folder(key, local_path)
+                if prev is not None and prev.local_path == local_path and exists_now:
+                    created.last_event_ts = prev.last_event_ts
+                new_folders[key] = created
 
         self.folders = new_folders
 
@@ -557,6 +581,8 @@ class SyncWatcher:
 
             if name:
                 full_path = os.path.join(dir_path, name)
+                if self.is_workdir_runtime_file(full_path):
+                    continue
                 rel_path = os.path.relpath(full_path, folder.local_path)
                 if is_dir and (mask & (IN_CREATE | IN_MOVED_TO)):
                     if self.filter_engine.should_prune_dir(rel_path):
@@ -567,6 +593,8 @@ class SyncWatcher:
                         continue
                 elif self.filter_engine.is_excluded(rel_path, is_dir=is_dir):
                     continue
+            elif os.path.realpath(dir_path) == self.work_dir_real:
+                continue
 
             folder.last_event_ts = now_ts
             self._mark_dirty()
@@ -600,9 +628,10 @@ class SyncWatcher:
                 continue
 
             if wd == self.workdir_wd:
-                if name in ("folders.conf", "filters.txt"):
+                if (mask & WORKDIR_WATCH_MASK) and name in ("folders.conf", "filters.txt"):
                     need_reload = True
-                continue
+                if wd not in self.wd_refs:
+                    continue
 
             self._handle_folder_event(wd, mask, name, moved_self_candidates)
 

@@ -78,6 +78,9 @@ By default, configuration, state, and logs live in `~/sysadmin/gdrive-sync` (ove
 - `change_state.json` — Google Drive `changes` API `pageToken`, `root_ids`, and `parent_cache`.
 - `sync.log` — detailed sync log (automatically rotated above 2 MB).
 
+> [!TIP]
+> If `GDRIVE_SYNC_WORKDIR` (e.g. `~/sysadmin/gdrive-sync`) resides inside one of your synced folders (e.g. `~/sysadmin`), `sync.sh` and `watcher.py` automatically exclude volatile runtime files (`sync.log*`, `status.json*`, `watch_state.json*`, `change_state.json*`, `gdrive-bisync.lock`, `filters.txt.md5`) from transfers and dirty-state tracking while still backing up `folders.conf` and `filters.txt`.
+
 ## CLI Usage (`sync.sh`)
 
 ```bash

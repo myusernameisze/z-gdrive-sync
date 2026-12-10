@@ -99,19 +99,28 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
-# Rotate log file when larger than 2 MB
+# Prevent concurrent runs
+exec 9>"$LOCK_FILE"
+if [[ "$INIT_MODE" -eq 1 || "$FORCE_MODE" -eq 1 || "$FULL_MODE" -eq 1 || -t 1 ]]; then
+  if ! flock -n 9; then
+    echo "Waiting for active sync to release lock ($LOCK_FILE)..." >&2
+    if ! flock -w 600 9; then
+      echo "ERROR: timed out waiting for lock ($LOCK_FILE) after 600s." >&2
+      exit 1
+    fi
+  fi
+else
+  if ! flock -n 9; then
+    exit 0
+  fi
+fi
+
+# Rotate log file when larger than 2 MB (after acquiring lock)
 if [[ -f "$LOG_FILE" ]]; then
   log_size="$(stat -c%s "$LOG_FILE" 2>/dev/null || echo 0)"
   if [[ "$log_size" -gt 2097152 ]]; then
     mv -f "$LOG_FILE" "${LOG_FILE}.1"
   fi
-fi
-
-# Prevent concurrent runs
-exec 9>"$LOCK_FILE"
-if ! flock -n 9; then
-  echo "Another sync is already running (lock: $LOCK_FILE)." >&2
-  exit 0
 fi
 
 # Load and validate local/remote pairs from folders.conf
@@ -262,6 +271,31 @@ else:
     fi
   fi
 
+  FOLDER_OPTS=("${BASE_OPTS[@]}")
+  while IFS= read -r -d '' pat; do
+    FOLDER_OPTS+=(--exclude "$pat")
+  done < <(python3 -c '
+import os, sys
+local_real = os.path.realpath(sys.argv[1])
+work_real = os.path.realpath(sys.argv[2])
+try:
+    common = os.path.commonpath([local_real, work_real])
+except ValueError:
+    common = ""
+if common == local_real:
+    rel = os.path.relpath(work_real, local_real).replace(os.sep, "/")
+    rel_prefix = "" if rel == "." else f"{rel}/"
+    for name in (
+        "sync.log*",
+        "status.json*",
+        "watch_state.json*",
+        "change_state.json*",
+        "gdrive-bisync.lock",
+        "filters.txt.md5",
+    ):
+        sys.stdout.write(f"/{rel_prefix}{name}\0")
+' "$local_path" "$WORK_DIR")
+
   if [[ "$DRY_RUN" -eq 1 ]]; then
     echo "============================================================"
     echo "[dry-run] ${local_path} <-> ${remote_path}"
@@ -276,7 +310,7 @@ else:
         rclone ls "$remote_path" | sed -n '1,30p'
       fi
     else
-      if ! rclone bisync "$local_path" "$remote_path" "${BASE_OPTS[@]}" --dry-run --verbose; then
+      if ! rclone bisync "$local_path" "$remote_path" "${FOLDER_OPTS[@]}" --dry-run --verbose; then
         FAILED=1
       fi
     fi
@@ -286,7 +320,7 @@ else:
   SYNC_START_TS="$(python3 -c 'import time; print(f"{time.time():.6f}")')"
   if python3 "$STATUS_HELPER" run-folder \
     "$STATUS_FILE" "$LOG_FILE" "$key" "$local_path" "$remote_path" \
-    -- rclone bisync "$local_path" "$remote_path" "${BASE_OPTS[@]}" \
+    -- rclone bisync "$local_path" "$remote_path" "${FOLDER_OPTS[@]}" \
        --use-json-log --stats 2s --stats-log-level NOTICE --verbose; then
     if ! python3 "${PROJECT_DIR}/change_detector.py" mark-synced "$WORK_DIR" "$key" "$local_path" "$remote_path" "$SYNC_START_TS"; then
       echo "WARNING [${key}]: failed to update change_state.json." >&2
