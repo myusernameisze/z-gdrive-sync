@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+dist/
+*.shell-extension.zip
+*.log
+*.log.*
+*.lock
+status.json
+watch_state.json
+change_state.json
+folders.conf
+filters.txt
+.env
+.env.*
+*.tmp
+*~
+.DS_Store

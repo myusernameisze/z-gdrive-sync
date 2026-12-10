@@ -1,0 +1,25 @@
+# ==============================================================================
+# z-gdrive-sync - Coppie di cartelle da sincronizzare (rclone bisync)
+# ==============================================================================
+#
+# FORMATO (una coppia esplicita per riga: sorgente locale -> destinazione remota):
+#   ~/Cartella -> remote:Percorso/Remoto
+#   (puoi usare anche "<->" al posto di "->" oppure un percorso assoluto)
+#
+# PRIMO UTILIZZO:
+#   1. Modifica questo file con le tue cartelle.
+#   2. Anteprima: ./sync.sh --init --dry-run Archive
+#   3. Inizializza la baseline una sola volta: ./sync.sh --init Archive
+#
+# NOTE:
+#   - Righe vuote e commenti (#) vengono ignorati.
+#   - Con rclone installato via snap, evita cartelle nascoste direttamente in ~/
+#     (es. .config, .ssh). Per dischi sotto /media o /mnt abilita:
+#       sudo snap connect rclone:removable-media
+# ==============================================================================
+
+~/Archive -> gdrive:Backup/Archive
+~/Documents -> gdrive:Backup/Documents
+~/Pictures -> gdrive:Backup/Pictures
+~/Projects -> gdrive:Backup/Projects
+~/Videos -> gdrive:Backup/Videos

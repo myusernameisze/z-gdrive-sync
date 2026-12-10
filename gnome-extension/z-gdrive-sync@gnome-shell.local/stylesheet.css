@@ -1,0 +1,108 @@
+.gdrive-led-box {
+    padding: 0 6px;
+}
+
+.gdrive-led-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+}
+
+.gdrive-led-off {
+    background-color: rgba(160, 160, 165, 0.32);
+    border: 1px solid rgba(220, 220, 225, 0.5);
+}
+
+.gdrive-led-running {
+    background-color: #2ec27e;
+    border: 1px solid #8ff0a4;
+    box-shadow: 0 0 6px rgba(46, 194, 126, 0.9);
+}
+
+.gdrive-led-error {
+    background-color: #e01b24;
+    border: 1px solid #ff7b63;
+    box-shadow: 0 0 6px rgba(224, 27, 36, 0.9);
+}
+
+.gdrive-led-label {
+    font-size: 12px;
+    width: 175px;
+    text-align: right;
+    margin-right: 7px;
+}
+
+.gdrive-led-label-running {
+    color: #8ff0a4;
+}
+
+.gdrive-led-label-error {
+    color: #ff7b63;
+}
+
+.gdrive-tooltip {
+    background-color: rgba(28, 28, 32, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: #f6f5f4;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    width: 360px;
+}
+
+.gdrive-tooltip-title {
+    font-size: 13px;
+    font-weight: bold;
+    margin-bottom: 3px;
+}
+
+.gdrive-tooltip-sub {
+    font-size: 11px;
+    color: #b8b8c0;
+    margin-bottom: 6px;
+}
+
+.gdrive-tooltip-error {
+    font-size: 11px;
+    color: #ff7b63;
+    margin-bottom: 6px;
+}
+
+.gdrive-tooltip-sep {
+    height: 1px;
+    background-color: rgba(255, 255, 255, 0.12);
+    margin: 6px 0;
+}
+
+.gdrive-tooltip-row {
+    font-size: 12px;
+    padding: 2px 0;
+}
+
+.gdrive-tooltip-detail {
+    font-size: 11px;
+    color: #b8b8c0;
+    padding: 0 0 4px 14px;
+}
+
+.gdrive-tooltip-detail-error {
+    font-size: 11px;
+    color: #ff9a85;
+    padding: 0 0 4px 14px;
+}
+
+.gdrive-row-running {
+    color: #8ff0a4;
+}
+
+.gdrive-row-error {
+    color: #ff7b63;
+}
+
+.gdrive-row-ok {
+    color: #e8e8ec;
+}
+
+.gdrive-row-pending {
+    color: #a8a8b2;
+}

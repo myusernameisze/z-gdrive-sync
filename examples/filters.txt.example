@@ -1,0 +1,47 @@
+# Regole di esclusione per rclone bisync (--filters-file) e watcher.py
+# ATTENZIONE: se modifichi questo file dopo l'inizializzazione,
+# rclone bisync rilevera il cambio MD5 e dovrai rilanciare:
+# ./sync.sh --init
+
+# File temporanei OS / editor / bytecode
+- .DS_Store
+- Thumbs.db
+- desktop.ini
+- *.tmp
+- *~
+- *.swp
+- *.swo
+- *.pyc
+- *.pyo
+
+# Directory VCS, dipendenze, build e cache (directory pruning con /**)
+- .git/**
+- node_modules/**
+- .pnpm-store/**
+- .yarn/**
+- .npm/**
+- .next/**
+- .nuxt/**
+- .svelte-kit/**
+- .astro/**
+- .angular/**
+- .turbo/**
+- .parcel-cache/**
+- .vite/**
+- .venv/**
+- venv/**
+- __pycache__/**
+- .pytest_cache/**
+- .mypy_cache/**
+- .ruff_cache/**
+- .tox/**
+- .nox/**
+- *.egg-info/**
+- target/**
+- dist/**
+- build/**
+- coverage/**
+- .cache/**
+- .gradle/**
+- .firebase/**
+- .terraform/**
