@@ -411,6 +411,16 @@ def prune_parent_cache(
             parent_cache[fid] = rpath
 
 
+def is_transient_remote_error(err: str | None) -> bool:
+    if not err:
+        return False
+    if err in ("rclone_config_missing", "token_refresh_failed", "drive_api_error"):
+        return True
+    if err.startswith("drive_api_http_5") or err == "drive_api_http_429":
+        return True
+    return False
+
+
 def mark_remote_folders_dirty(
     change_state: dict[str, Any],
     remote_folders: list[dict[str, str]],
@@ -480,12 +490,13 @@ def poll_drive_changes(
         if tok_err is not None:
             for item in rfolders:
                 remote_errors[item["remote_path"]] = tok_err
-            mark_remote_folders_dirty(
-                change_state,
-                rfolders,
-                tok_err,
-                exclude_key=mark_synced_key if from_mark_synced else None,
-            )
+            if not is_transient_remote_error(tok_err):
+                mark_remote_folders_dirty(
+                    change_state,
+                    rfolders,
+                    tok_err,
+                    exclude_key=mark_synced_key if from_mark_synced else None,
+                )
             continue
 
         # Resolve missing root_ids (or all on --refresh-roots) in batch by parent folder
@@ -519,12 +530,13 @@ def poll_drive_changes(
                 err_reason = err or "drive_api_error"
                 for item in rfolders:
                     remote_errors.setdefault(item["remote_path"], err_reason)
-                mark_remote_folders_dirty(
-                    change_state,
-                    rfolders,
-                    err_reason,
-                    exclude_key=mark_synced_key if from_mark_synced else None,
-                )
+                if not is_transient_remote_error(err_reason):
+                    mark_remote_folders_dirty(
+                        change_state,
+                        rfolders,
+                        err_reason,
+                        exclude_key=mark_synced_key if from_mark_synced else None,
+                    )
                 continue
             page_tokens[rname] = str(data["startPageToken"])
             if not from_mark_synced:
@@ -733,12 +745,13 @@ def poll_drive_changes(
         elif poll_failed is not None:
             for item in rfolders:
                 remote_errors.setdefault(item["remote_path"], poll_failed)
-            mark_remote_folders_dirty(
-                change_state,
-                rfolders,
-                poll_failed,
-                exclude_key=mark_synced_key if from_mark_synced else None,
-            )
+            if not is_transient_remote_error(poll_failed):
+                mark_remote_folders_dirty(
+                    change_state,
+                    rfolders,
+                    poll_failed,
+                    exclude_key=mark_synced_key if from_mark_synced else None,
+                )
         elif new_start_token:
             page_tokens[rname] = new_start_token
 

@@ -1,8 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Ensure cron finds snap rclone and standard tools
-export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
+# Ensure cron finds snap rclone and standard tools while preserving caller PATH
+for _p in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin /snap/bin; do
+  case ":${PATH}:" in
+    *":${_p}:"*) ;;
+    *) PATH="${PATH:+${PATH}:}${_p}" ;;
+  esac
+done
+export PATH
+
+USER_UID="$(id -u)"
+if [[ -z "${XDG_RUNTIME_DIR:-}" && -d "/run/user/${USER_UID}" ]]; then
+  export XDG_RUNTIME_DIR="/run/user/${USER_UID}"
+fi
+if [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" && -n "${XDG_RUNTIME_DIR:-}" && -S "${XDG_RUNTIME_DIR}/bus" ]]; then
+  export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
+fi
 
 PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 STATUS_HELPER="${PROJECT_DIR}/update_status.py"
@@ -113,6 +127,16 @@ else
   if ! flock -n 9; then
     exit 0
   fi
+fi
+
+# Pre-flight rclone readiness check (e.g. snap cgroup unavailable before user login)
+if ! RCLONE_READY_OUT="$(rclone version 2>&1)"; then
+  if [[ "$INIT_MODE" -eq 0 && "$FORCE_MODE" -eq 0 && "$FULL_MODE" -eq 0 && "$DRY_RUN" -eq 0 && ! -t 1 ]] \
+    && { [[ ! -S "/run/user/${USER_UID}/bus" ]] || grep -qi 'snap cgroup' <<<"$RCLONE_READY_OUT"; }; then
+    exit 0
+  fi
+  echo "ERROR: rclone runtime is not ready: ${RCLONE_READY_OUT}" >&2
+  exit 1
 fi
 
 # Rotate log file when larger than 2 MB (after acquiring lock)
@@ -230,8 +254,25 @@ else:
   local_exists=0
   remote_exists=0
   [[ -d "$local_path" ]] && local_exists=1
-  if rclone lsf --dirs-only "$remote_path" >/dev/null 2>&1; then
+
+  set +e
+  remote_check_out="$(rclone lsf --dirs-only "$remote_path" 2>&1)"
+  remote_check_rc=$?
+  set -e
+
+  if [[ "$remote_check_rc" -eq 0 ]]; then
     remote_exists=1
+  elif [[ "$remote_check_rc" -eq 3 ]] || grep -qi 'directory not found' <<<"$remote_check_out"; then
+    remote_exists=0
+  else
+    last_err_line="$(printf '%s\n' "$remote_check_out" | awk 'NF{line=$0} END{print line}')"
+    msg="Remote unreachable (rclone rc=${remote_check_rc}): ${last_err_line:-unknown error}"
+    echo "ERROR [${key}]: ${msg}" >&2
+    if [[ "$DRY_RUN" -eq 0 ]]; then
+      python3 "$STATUS_HELPER" folder-error "$STATUS_FILE" "$key" "$local_path" "$remote_path" "$msg"
+    fi
+    FAILED=1
+    continue
   fi
 
   if [[ "$local_exists" -eq 0 && "$remote_exists" -eq 0 ]]; then
