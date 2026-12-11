@@ -27,6 +27,8 @@ def load_status(path: Path) -> dict[str, Any]:
             data = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
                 data.setdefault("folders", {})
+                data.setdefault("drive_free_bytes", None)
+                data.setdefault("drive_total_bytes", None)
                 return data
         except (OSError, json.JSONDecodeError):
             pass
@@ -37,6 +39,8 @@ def load_status(path: Path) -> dict[str, Any]:
         "finished_at": None,
         "current_folder": None,
         "last_error": None,
+        "drive_free_bytes": None,
+        "drive_total_bytes": None,
         "folders": {},
     }
 
@@ -467,6 +471,43 @@ def cmd_skip_folder(args: list[str]) -> int:
     return 0
 
 
+def query_remote_quota(remote_name: str) -> tuple[int | None, int | None]:
+    try:
+        proc = subprocess.run(
+            ["rclone", "about", f"{remote_name}:", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None, None
+
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return None, None
+
+    try:
+        obj = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        return None, None
+    if not isinstance(obj, dict):
+        return None, None
+
+    raw_free = obj.get("free")
+    raw_total = obj.get("total")
+    free_b = (
+        raw_free
+        if not isinstance(raw_free, bool) and isinstance(raw_free, int) and raw_free >= 0
+        else None
+    )
+    total_b = (
+        raw_total
+        if not isinstance(raw_total, bool) and isinstance(raw_total, int) and raw_total >= 0
+        else None
+    )
+    return free_b, total_b
+
+
 def cmd_finish_run(args: list[str]) -> int:
     if len(args) < 2:
         print("Usage: finish-run <status_file> <failed_flag> [global_error]", file=sys.stderr)
@@ -480,6 +521,21 @@ def cmd_finish_run(args: list[str]) -> int:
     data["pid"] = None
     data["current_folder"] = None
     data["finished_at"] = now_iso()
+
+    remote_name: str | None = None
+    for info in data.get("folders", {}).values():
+        if isinstance(info, dict):
+            rp = info.get("remote_path", "")
+            if isinstance(rp, str) and ":" in rp:
+                remote_name = rp.split(":", 1)[0]
+                break
+
+    if remote_name:
+        free_b, total_b = query_remote_quota(remote_name)
+        if free_b is not None:
+            data["drive_free_bytes"] = free_b
+        if total_b is not None:
+            data["drive_total_bytes"] = total_b
 
     if failed:
         data["state"] = "error"

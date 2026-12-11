@@ -101,13 +101,30 @@ function formatBytes(bytes) {
     const b = Number(bytes || 0);
     if (b <= 0)
         return '0 B';
+    if (b >= 1099511627776) {
+        const tb = b / 1099511627776;
+        const s = (tb >= 10 ? tb.toFixed(1) : tb.toFixed(2)).replace(/\.0+$/, '');
+        return `${s} TB`;
+    }
     if (b >= 1073741824)
-        return `${(b / 1073741824).toFixed(2)} GB`;
+        return `${(b / 1073741824).toFixed(2).replace(/\.0+$/, '')} GB`;
     if (b >= 1048576)
         return `${(b / 1048576).toFixed(1)} MB`;
     if (b >= 1024)
         return `${Math.round(b / 1024)} KB`;
     return `${Math.round(b)} B`;
+}
+
+function formatQuotaSuffix(status) {
+    const free = status?.drive_free_bytes;
+    const total = status?.drive_total_bytes;
+    const hasFree = typeof free === 'number' && Number.isFinite(free) && free >= 0;
+    const hasTotal = typeof total === 'number' && Number.isFinite(total) && total > 0;
+    if (hasFree && hasTotal)
+        return ` · Free: ${formatBytes(free)} / ${formatBytes(total)}`;
+    if (hasFree)
+        return ` · Free: ${formatBytes(free)}`;
+    return '';
 }
 
 function formatEta(seconds) {
@@ -379,21 +396,22 @@ class GDriveSyncLed extends PanelMenu.Button {
             style_class: 'gdrive-tooltip-title',
         }));
 
+        const quotaSuffix = formatQuotaSuffix(status);
         const lastTime = formatTime(status?.finished_at || status?.started_at);
         if (effectiveState === 'running') {
             const started = formatTime(status?.started_at);
             this._tooltip.add_child(new St.Label({
-                text: started ? `Started at ${started}` : 'Running...',
+                text: (started ? `Started at ${started}` : 'Running...') + quotaSuffix,
                 style_class: 'gdrive-tooltip-sub',
             }));
         } else if (lastTime) {
             this._tooltip.add_child(new St.Label({
-                text: `Last check: ${lastTime}`,
+                text: `Last check: ${lastTime}${quotaSuffix}`,
                 style_class: 'gdrive-tooltip-sub',
             }));
         } else {
             this._tooltip.add_child(new St.Label({
-                text: 'No sync run yet',
+                text: `No sync run yet${quotaSuffix}`,
                 style_class: 'gdrive-tooltip-sub',
             }));
         }

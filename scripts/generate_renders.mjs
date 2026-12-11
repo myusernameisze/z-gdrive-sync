@@ -472,7 +472,7 @@ function renderHero(outDir) {
 
     drawTooltip(cr, tooltipX, tooltipY, {
         title: 'GDrive Sync — Sync in progress',
-        subtitle: 'Started at 14:30',
+        subtitle: 'Started at 14:30 · Free: 1.42 TB / 2 TB',
         rows: [
             { state: 'ok', text: '✓ Archive — up to date · 14:30' },
             { state: 'ok', text: '✓ Documents — 2 files transferred (1.4 MB) · 14:30' },
@@ -512,7 +512,7 @@ function renderStates(outDir) {
             panelLabel: null,
             tooltip: {
                 title: 'GDrive Sync — Idle',
-                subtitle: 'Last check: 14:30',
+                subtitle: 'Last check: 14:30 · Free: 1.42 TB / 2 TB',
                 rows: [
                     { state: 'ok', text: '✓ Archive — up to date · 14:30' },
                     { state: 'ok', text: '✓ Documents — up to date · 14:30' },
@@ -528,7 +528,7 @@ function renderStates(outDir) {
             panelLabel: 'Check 284/712',
             tooltip: {
                 title: 'GDrive Sync — Sync in progress',
-                subtitle: 'Started at 14:30',
+                subtitle: 'Started at 14:30 · Free: 1.42 TB / 2 TB',
                 rows: [
                     { state: 'ok', text: '✓ Archive — up to date · 14:30' },
                     { state: 'ok', text: '✓ Documents — up to date · 14:30' },
@@ -547,7 +547,7 @@ function renderStates(outDir) {
             panelLabel: 'Err',
             tooltip: {
                 title: 'GDrive Sync — Error',
-                subtitle: 'Last check: 14:00',
+                subtitle: 'Last check: 14:00 · Free: 1.42 TB / 2 TB',
                 topError: 'Projects: Bisync aborted (max-delete threshold exceeded)',
                 rows: [
                     { state: 'ok', text: '✓ Archive — up to date · 14:00' },

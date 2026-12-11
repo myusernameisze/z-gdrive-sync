@@ -23,7 +23,7 @@ Only folders with actual local or remote changes invoke `rclone bisync`; idle cr
 
 ![z-gdrive-sync GNOME Shell widget states](docs/images/widget-states.png)
 
-The GNOME Shell extension (`gnome-extension/z-gdrive-sync@gnome-shell.local`, supporting **GNOME Shell 47–51**) monitors `status.json` via `Gio.FileMonitor` (with a 3-second polling fallback) and exposes three status states:
+The GNOME Shell extension (`gnome-extension/z-gdrive-sync@gnome-shell.local`, supporting **GNOME Shell 47–51**) monitors `status.json` via `Gio.FileMonitor` (with a 3-second polling fallback) and exposes three status states (plus live `Free / Total` Google Drive storage fetched via `rclone about` at the end of each sync run right beside `Last check`):
 
 - **Off (grey LED):** Idle, last cycle completed with no errors (no text label shown on the panel).
 - **Green LED (`Check ...` / `Sync N/M ↑↓ speed`):** Active scan or transfer. Uses a fixed-width label to the left of the dot so the LED stays anchored to the exact same pixel in GNOME's top-right panel. Hovering reveals per-folder transfer progress, byte counters, live throughput, and ETA.
